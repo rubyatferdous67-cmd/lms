@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atlas Noctis — Solar System Log</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#05070f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Atlas Noctis">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Space+Mono:wght@400;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#05070f;
+    --navy:#0c1129;
+    --navy-light:#141b3d;
+    --navy-lighter:#1c2450;
+    --line: rgba(201,151,92,0.18);
+    --parchment:#ece6d6;
+    --muted:#8b93b8;
+    --brass:#c9975c;
+    --gold:#f4c76b;
+    --nebula:#8b85e8;
+    --teal:#4fd1c5;
+    --rose:#e08a9d;
+    --radius: 10px;
+    --serif: 'Cormorant Garamond', serif;
+    --sans: 'Work Sans', sans-serif;
+    --mono: 'Space Mono', monospace;
+  }
+
+  *{ box-sizing:border-box; }
+  html{ font-size:19px; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background:var(--void);
+    color:var(--parchment);
+    font-family:var(--sans);
+    min-height:100vh;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  body::before{
+    content:'';
+    position:fixed; inset:0;
+    background:
+      radial-gradient(ellipse 700px 500px at 12% -5%, rgba(139,133,232,0.16), transparent 60%),
+      radial-gradient(ellipse 600px 500px at 105% 15%, rgba(79,209,197,0.10), transparent 60%),
+      radial-gradient(ellipse 800px 600px at 50% 120%, rgba(201,151,92,0.08), transparent 60%);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  canvas#stars{ position:fixed; inset:0; width:100%; height:100%; z-index:0; }
+
+  :focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+  .app{
+    position:relative; z-index:1;
+    max-width:1180px;
+    margin:0 auto;
+    padding:32px 28px 80px;
+  }
+
+  /* ---------- topbar ---------- */
+  .topbar{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    gap:20px; flex-wrap:wrap;
+    padding-bottom:22px; margin-bottom:28px;
+    border-bottom:1px solid var(--line);
+  }
+  .wordmark-wrap{ display:flex; flex-direction:column; }
+  .wordmark{
+    font-family:var(--serif); font-weight:600; font-size:2.1rem;
+    letter-spacing:0.04em; color:var(--parchment);
+    display:flex; align-items:baseline; gap:10px;
+  }
+  .wordmark .glyph{ color:var(--gold); font-size:1.3rem; }
+  .tagline{
+    font-family:var(--mono); font-size:0.66rem; letter-spacing:0.14em;
+    text-transform:uppercase; color:var(--muted); margin-top:4px;
+  }
+  .topbar-actions{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .search-input{
+    background:var(--navy); border:1px solid var(--line); color:var(--parchment);
+    font-family:var(--sans); font-size:0.85rem; padding:10px 14px;
+    border-radius:var(--radius); width:200px; transition:border-color .15s ease;
+  }
+  .search-input::placeholder{ color:var(--muted); }
+  .search-input:focus{ border-color:var(--brass); }
+
+  .btn{
+    font-family:var(--sans); font-weight:600; font-size:0.82rem; letter-spacing:0.02em;
+    padding:10px 18px; border-radius:var(--radius); border:1px solid var(--brass);
+    background:transparent; color:var(--gold); cursor:pointer;
+    transition:background .15s ease, color .15s ease, transform .1s ease; white-space:nowrap;
+  }
+  .btn:hover{ background:var(--brass); color:var(--void); }
+  .btn:active{ transform:scale(0.97); }
+  .btn.primary{ background:var(--brass); color:var(--void); }
+  .btn.primary:hover{ background:var(--gold); border-color:var(--gold); }
+  .btn.ghost{ border-color:var(--line); color:var(--muted); }
+  .btn.ghost:hover{ background:var(--navy-light); color:var(--parchment); }
+  .btn.small{ padding:6px 12px; font-size:0.72rem; }
+  .btn[disabled]{ opacity:0.4; cursor:not-allowed; }
+
+  /* ---------- solar system panel ---------- */
+  .solar-panel{
+    background:var(--navy); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px; margin-bottom:26px;
+  }
+  .solar-head{
+    display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;
+    margin-bottom:6px;
+  }
+  .solar-head h2{
+    font-family:var(--mono); font-size:0.62rem; letter-spacing:0.16em;
+    text-transform:uppercase; color:var(--muted); margin:0;
+  }
+  .solar-hint{ font-family:var(--serif); font-style:italic; font-size:0.92rem; color:var(--muted); }
+
+  .solar-stage{
+    width:100%;
+    max-width:560px;
+    margin:6px auto 4px;
+    display:block;
+  }
+  .orbit-ring{ fill:none; stroke:var(--line); stroke-width:1; }
+  .orbit-ring.dashed{ stroke-dasharray:3 5; }
+
+  /* Earth sits at the centre now — every logged object is something WE
+     watched from here, so the stage orbits home rather than the sun. */
+  .sun-glow{ fill:var(--teal); opacity:0.09; }
+  .sun-core{ fill:url(#earthOceanGrad); stroke:rgba(79,209,197,0.55); stroke-width:1; }
+  .earth-land{ fill:var(--brass); opacity:0.55; }
+  .earth-cloud{ fill:var(--parchment); opacity:0.16; }
+  .earth-ring{ fill:none; stroke:rgba(79,209,197,0.4); stroke-width:1; }
+  @media (prefers-reduced-motion: no-preference){
+    .sun-core{ animation:earth-glow 4.2s ease-in-out infinite; }
+    #earthSpin{ animation:earth-spin 26s linear infinite; transform-origin:350px 350px; }
+    .earth-ring{ animation:earth-ring-pulse 3.4s ease-in-out infinite; }
+  }
+  @keyframes earth-glow{ 0%,100%{ filter:drop-shadow(0 0 10px rgba(79,209,197,0.5)); } 50%{ filter:drop-shadow(0 0 18px rgba(79,209,197,0.85)); } }
+  @keyframes earth-spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
+  @keyframes earth-ring-pulse{ 0%,100%{ opacity:0.35; stroke-width:1; } 50%{ opacity:0.75; stroke-width:1.6; } }
+
+  /* a soft traveling highlight that sweeps each ring, marking a live
+     "line of sight" out from Earth — the unique orbit touch */
+  .orbit-sweep{ fill:none; stroke:url(#sweepGrad); stroke-width:2; stroke-linecap:round; }
+
+  .orbit-body{ cursor:pointer; }
+  .orbit-body circle.body-bg{
+    fill:var(--navy-light); stroke:var(--cat, var(--brass)); stroke-width:2; r:12px;
+    transition:fill .15s ease, r .18s ease, filter .18s ease;
+  }
+  .orbit-body .icon{ stroke:var(--cat, var(--brass)); fill:none; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  .orbit-body text{
+    fill:var(--muted); font-family:var(--mono); font-size:8px; text-anchor:middle;
+  }
+  .orbit-body:hover circle.body-bg, .orbit-body:focus circle.body-bg, .orbit-body.paused circle.body-bg{
+    fill:var(--navy-lighter); r:15px; filter:drop-shadow(0 0 6px var(--cat, var(--brass)));
+  }
+  .orbit-body.dimmed{ opacity:0.22; }
+  @media (prefers-reduced-motion: no-preference){
+    .orbit-body.is-new circle.body-bg{ animation:body-pop-in 520ms cubic-bezier(.22,1.4,.4,1) both; }
+  }
+  @keyframes body-pop-in{ 0%{ r:0px; opacity:0; } 55%{ r:17px; opacity:1; } 100%{ r:12px; opacity:1; } }
+
+  .legend{
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:8px;
+  }
+  .legend-chip{
+    display:flex; align-items:center; gap:6px;
+    font-family:var(--mono); font-size:0.66rem; text-transform:uppercase; letter-spacing:0.04em;
+    color:var(--muted); background:var(--navy-light); border:1px solid var(--line);
+    padding:6px 11px; border-radius:20px; cursor:pointer; transition:all .15s ease;
+  }
+  .legend-chip .swatch{ width:8px; height:8px; border-radius:50%; background:var(--c, var(--brass)); }
+  .legend-chip:hover{ border-color:var(--brass); color:var(--parchment); }
+  .legend-chip.active{ background:var(--c, var(--brass)); color:var(--void); border-color:var(--c, var(--brass)); }
+  .legend-chip.active .swatch{ background:var(--void); }
+
+  /* ---------- log grid ---------- */
+  .log-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:18px; }
+
+  .empty-state{
+    grid-column:1/-1; text-align:center; padding:60px 20px; color:var(--muted);
+    border:1px dashed var(--line); border-radius:var(--radius);
+  }
+  .empty-state .glyph{ font-size:1.8rem; color:var(--brass); display:block; margin-bottom:10px; }
+  .empty-state p{ font-family:var(--serif); font-size:1.15rem; margin:0 0 4px; color:var(--parchment); }
+  .empty-state span{ font-family:var(--mono); font-size:0.72rem; }
+
+  .entry-card{
+    position:relative; background:var(--navy); border:1px solid var(--line); border-radius:var(--radius);
+    overflow:hidden; display:flex; flex-direction:column; transition:border-color .15s ease;
+  }
+  .entry-card:hover{ border-color:var(--brass); }
+  .entry-photo{
+    width:100%; height:140px; object-fit:cover; display:block;
+    border-bottom:2px solid var(--cat, var(--brass));
+  }
+  .entry-photo-empty{
+    width:100%; height:64px;
+    border-bottom:2px solid var(--cat, var(--brass));
+    background:linear-gradient(135deg, var(--navy-light), var(--navy));
+  }
+  .entry-inner{ padding:14px 16px 12px; display:flex; flex-direction:column; gap:8px; cursor:pointer; }
+
+  .entry-top{
+    display:flex; align-items:center; justify-content:space-between;
+    font-family:var(--mono); font-size:0.66rem; color:var(--muted); letter-spacing:0.04em;
+  }
+  .entry-no{ color:var(--brass); }
+  .entry-cat-dot{ display:inline-flex; align-items:center; gap:5px; color:var(--cat, var(--brass)); text-transform:uppercase; font-size:0.6rem; letter-spacing:0.08em; }
+  .entry-cat-dot .dot{ width:6px; height:6px; border-radius:50%; background:var(--cat, var(--brass)); }
+
+  .entry-title{ font-family:var(--serif); font-weight:600; font-size:1.3rem; color:var(--parchment); line-height:1.2; margin:0; }
+
+  .entry-meta{ display:flex; gap:8px; flex-wrap:wrap; }
+  .badge{ font-family:var(--mono); font-size:0.62rem; color:var(--muted); border:1px solid var(--line); border-radius:5px; padding:2px 7px; }
+  .badge.equip{ color:var(--gold); border-color:rgba(244,199,107,0.35); }
+
+  .entry-body{
+    font-size:0.85rem; line-height:1.55; color:#c9cbe0;
+    max-height:4.65em; overflow:hidden; position:relative; transition:max-height .25s ease;
+  }
+  .entry-body::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:1.6em; background:linear-gradient(transparent, var(--navy)); }
+  .entry-card.expanded .entry-body{ max-height:600px; }
+  .entry-card.expanded .entry-body::after{ display:none; }
+
+  .coord-list{ display:none; flex-direction:column; gap:4px; font-family:var(--mono); font-size:0.68rem; color:var(--muted); border-top:1px solid var(--line); padding-top:8px; margin-top:2px; }
+  .entry-card.expanded .coord-list{ display:flex; }
+  .coord-list li{ list-style:none; display:flex; justify-content:space-between; gap:8px; }
+  .coord-list b{ color:var(--brass); font-weight:400; }
+
+  .entry-footer{ display:flex; align-items:center; justify-content:space-between; margin-top:2px; }
+  .expand-hint{ font-family:var(--mono); font-size:0.6rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; }
+  .entry-actions{ display:flex; gap:6px; opacity:0; transition:opacity .15s ease; }
+  .entry-card:hover .entry-actions, .entry-card:focus-within .entry-actions{ opacity:1; }
+  .icon-btn{
+    background:var(--navy-light); border:1px solid var(--line); color:var(--muted);
+    width:26px; height:26px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:0.75rem; transition:all .15s ease;
+  }
+  .icon-btn:hover{ color:var(--parchment); border-color:var(--brass); }
+  .icon-btn.danger.confirming{ background:var(--rose); color:var(--void); border-color:var(--rose); }
+
+  @media (prefers-reduced-motion: no-preference){
+    .entry-card{ animation:card-in 420ms ease both; }
+  }
+  @keyframes card-in{ from{ opacity:0; transform:translateY(8px);} to{ opacity:1; transform:translateY(0);} }
+
+  /* ---------- modal ---------- */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(5,7,15,0.72); backdrop-filter:blur(3px);
+    display:none; align-items:center; justify-content:center; z-index:10; padding:20px;
+  }
+  .modal-overlay.open{ display:flex; }
+  .modal{
+    position:relative; width:100%; max-width:520px; max-height:88vh; overflow-y:auto;
+    background:var(--navy); border:1px solid var(--brass); border-radius:var(--radius);
+    padding:26px 26px 22px; display:flex; flex-direction:column; gap:14px;
+  }
+  .corner{ position:absolute; width:14px; height:14px; border-color:var(--brass); border-style:solid; opacity:0.7; }
+  .corner.tl{ top:8px; left:8px; border-width:1.5px 0 0 1.5px; }
+  .corner.tr{ top:8px; right:8px; border-width:1.5px 1.5px 0 0; }
+  .corner.bl{ bottom:8px; left:8px; border-width:0 0 1.5px 1.5px; }
+  .corner.br{ bottom:8px; right:8px; border-width:0 1.5px 1.5px 0; }
+
+  .modal h2{ font-family:var(--serif); font-weight:600; font-size:1.5rem; margin:0; color:var(--parchment); }
+  .modal-sub{ font-family:var(--mono); font-size:0.65rem; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; margin-top:-10px; }
+
+  .field{ display:flex; flex-direction:column; gap:5px; }
+  .field label{ font-family:var(--mono); font-size:0.63rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--brass); }
+  .field input, .field select, .field textarea{
+    background:var(--void); border:1px solid var(--line); color:var(--parchment);
+    font-family:var(--sans); font-size:0.88rem; padding:9px 11px; border-radius:7px; resize:vertical; width:100%;
+  }
+  .field textarea{ min-height:80px; line-height:1.5; }
+  .field input:focus, .field select:focus, .field textarea:focus{ border-color:var(--brass); }
+  .field-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:480px){ .field-row{ grid-template-columns:1fr; } }
+
+  .section-label{
+    font-family:var(--mono); font-size:0.63rem; letter-spacing:0.08em; text-transform:uppercase;
+    color:var(--brass); border-top:1px solid var(--line); padding-top:14px; margin-top:2px;
+  }
+
+  .coord-rows{ display:flex; flex-direction:column; gap:8px; }
+  .coord-row{ display:grid; grid-template-columns:1fr 1fr 90px 30px; gap:6px; align-items:center; }
+  @media (max-width:480px){ .coord-row{ grid-template-columns:1fr 1fr; grid-template-rows:auto auto; } }
+  .coord-row input{
+    background:var(--void); border:1px solid var(--line); color:var(--parchment);
+    font-family:var(--mono); font-size:0.78rem; padding:7px 8px; border-radius:6px;
+  }
+  .coord-row .remove-row{
+    background:var(--navy-light); border:1px solid var(--line); color:var(--muted);
+    width:28px; height:28px; border-radius:6px; cursor:pointer; font-size:0.7rem;
+  }
+  .coord-row .remove-row:hover{ color:var(--rose); border-color:var(--rose); }
+
+  .capture-box{
+    display:flex; flex-direction:column; gap:10px;
+    border:1px dashed var(--line); border-radius:8px; padding:12px;
+  }
+  .photo-upload-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .file-label{
+    font-family:var(--sans); font-size:0.8rem; font-weight:600; color:var(--gold);
+    border:1px solid var(--brass); border-radius:7px; padding:8px 14px; cursor:pointer;
+    transition:background .15s ease, color .15s ease;
+  }
+  .file-label:hover{ background:var(--brass); color:var(--void); }
+  .file-label input{ display:none; }
+  .photo-preview-wrap{ position:relative; display:inline-flex; }
+  .photo-preview{ width:64px; height:64px; object-fit:cover; border-radius:7px; border:1px solid var(--brass); background:var(--navy-light); }
+  .photo-grid{ display:flex; flex-wrap:wrap; gap:10px; }
+  .media-badge{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:var(--parchment); font-size:0.85rem; background:rgba(5,7,15,0.28); border-radius:7px; pointer-events:none;
+  }
+  .photo-remove{
+    position:absolute; top:-7px; right:-7px; width:20px; height:20px; border-radius:50%;
+    background:var(--rose); color:var(--void); border:none; font-size:0.65rem; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .equip-options{ display:flex; gap:8px; flex-wrap:wrap; }
+  .equip-option{
+    flex:1; min-width:90px; text-align:center;
+    font-family:var(--mono); font-size:0.68rem; letter-spacing:0.03em; text-transform:uppercase;
+    color:var(--muted); background:var(--void); border:1px solid var(--line); border-radius:7px;
+    padding:9px 6px; cursor:pointer; transition:all .15s ease;
+  }
+  .equip-option:hover{ border-color:var(--brass); }
+  .equip-option.selected{ background:var(--brass); color:var(--void); border-color:var(--brass); }
+
+  .modal-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:6px; border-top:1px solid var(--line); padding-top:16px; }
+
+  /* ---------- detail view ---------- */
+  .detail-overlay{
+    position:fixed; inset:0; background:rgba(5,7,15,0.78); backdrop-filter:blur(4px);
+    display:none; align-items:center; justify-content:center; z-index:20; padding:20px;
+  }
+  .detail-overlay.open{ display:flex; }
+  .detail-modal{
+    position:relative; width:100%; max-width:640px; max-height:88vh; overflow-y:auto;
+    background:var(--navy); border:1px solid var(--brass); border-radius:var(--radius);
+    padding:30px 30px 24px; display:flex; flex-direction:column; gap:16px;
+  }
+  @media (prefers-reduced-motion: no-preference){
+    .detail-modal{ animation:detail-in 340ms cubic-bezier(.2,.9,.3,1) both; }
+  }
+  @keyframes detail-in{ from{ opacity:0; transform:translateY(16px) scale(0.97); } to{ opacity:1; transform:translateY(0) scale(1); } }
+
+  .detail-close{
+    position:absolute; top:16px; right:16px; width:28px; height:28px; border-radius:50%;
+    background:var(--navy-light); border:1px solid var(--line); color:var(--muted);
+    cursor:pointer; font-size:0.75rem; display:flex; align-items:center; justify-content:center;
+    transition:all .15s ease;
+  }
+  .detail-close:hover{ color:var(--parchment); border-color:var(--brass); }
+
+  .detail-head{ display:flex; align-items:center; gap:16px; padding-right:20px; }
+  .detail-ring{
+    width:52px; height:52px; border-radius:50%; flex:none; position:relative;
+    border:2px solid var(--cat, var(--brass)); display:flex; align-items:center; justify-content:center;
+  }
+  .detail-ring::after{ content:''; width:9px; height:9px; border-radius:50%; background:var(--cat, var(--brass)); }
+  @media (prefers-reduced-motion: no-preference){
+    .detail-ring::before{
+      content:''; position:absolute; inset:-7px; border-radius:50%; border:1px solid var(--cat, var(--brass));
+      opacity:0.35; animation:detail-ring-pulse 2.6s ease-in-out infinite;
+    }
+  }
+  @keyframes detail-ring-pulse{ 0%,100%{ transform:scale(1); opacity:0.35; } 50%{ transform:scale(1.22); opacity:0.05; } }
+  .detail-eyebrow{ font-family:var(--mono); font-size:0.64rem; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); }
+  .detail-title{ font-family:var(--serif); font-weight:600; font-size:1.7rem; color:var(--parchment); margin:2px 0 0; line-height:1.15; }
+
+  .detail-meta-grid{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:14px;
+    padding:14px 16px; border:1px solid var(--line); border-radius:8px; background:var(--navy-light);
+  }
+  .detail-meta-item .label{ font-family:var(--mono); font-size:0.6rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--brass); }
+  .detail-meta-item .value{ font-family:var(--sans); font-size:0.86rem; color:var(--parchment); margin-top:4px; }
+
+  .detail-gallery{ display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; }
+  .gallery-item{
+    position:relative; border-radius:8px; overflow:hidden; border:1px solid var(--line);
+    cursor:pointer; aspect-ratio:1/1; background:var(--navy-light); transition:border-color .15s ease;
+  }
+  .gallery-item:hover{ border-color:var(--brass); }
+  .gallery-item img, .gallery-item video{ width:100%; height:100%; object-fit:cover; display:block; }
+  .gallery-item .play-badge{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:1.1rem; background:rgba(5,7,15,0.22); pointer-events:none;
+  }
+
+  .detail-section-label{
+    font-family:var(--mono); font-size:0.63rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--brass);
+  }
+  .detail-notes{ font-family:var(--sans); font-size:0.92rem; line-height:1.65; color:#c9cbe0; white-space:pre-wrap; }
+  .detail-coords-block{ display:flex; flex-direction:column; gap:8px; }
+  .detail-coords-block .coord-list{ display:flex; border-top:none; padding-top:0; margin-top:0; }
+
+  .detail-actions{ display:flex; justify-content:space-between; gap:10px; border-top:1px solid var(--line); padding-top:16px; }
+  .btn.ghost.danger{ border-color:var(--rose); color:var(--rose); }
+  .btn.ghost.danger:hover{ background:var(--rose); color:var(--void); }
+  .btn.ghost.danger.confirming{ background:var(--rose); color:var(--void); }
+
+  .lightbox{
+    position:fixed; inset:0; background:rgba(5,7,15,0.94);
+    display:none; align-items:center; justify-content:center; z-index:30; padding:24px;
+  }
+  .lightbox.open{ display:flex; }
+  .lightbox-inner img, .lightbox-inner video{ max-width:90vw; max-height:85vh; border-radius:10px; display:block; }
+  .lightbox-close{
+    position:fixed; top:20px; right:24px; width:34px; height:34px; border-radius:50%;
+    background:var(--navy-light); border:1px solid var(--line); color:var(--parchment);
+    cursor:pointer; font-size:0.85rem; display:flex; align-items:center; justify-content:center; z-index:31;
+  }
+  .lightbox-close:hover{ border-color:var(--brass); }
+
+  .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+</style>
+</head>
+<body>
+
+<canvas id="stars" aria-hidden="true"></canvas>
+
+<div class="app">
+  <header class="topbar">
+    <div class="wordmark-wrap">
+      <div class="wordmark"><span class="glyph">✦</span> Atlas Noctis</div>
+      <span class="tagline">A solar system built from your own observations</span>
+    </div>
+    <div class="topbar-actions">
+      <input id="searchInput" class="search-input" type="search" placeholder="Search entries…" aria-label="Search entries">
+      <button class="btn ghost" id="importBtn" type="button">⇧ Import</button>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+      <button class="btn ghost" id="exportBtn" type="button">⇩ Export All</button>
+      <button class="btn primary" id="newEntryBtn">＋ Add Object</button>
+    </div>
+  </header>
+
+  <section class="solar-panel">
+    <div class="solar-head">
+      <h2>Your Sky, Mapped</h2>
+      <span class="solar-hint">every object you log takes its place in orbit</span>
+    </div>
+    <svg id="solarStage" class="solar-stage" viewBox="0 0 700 700" role="img" aria-label="Earth-centred map of logged objects, sweeping outward from home"></svg>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <main class="log-grid" id="logGrid" aria-live="polite"></main>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <form class="modal" id="entryForm" novalidate>
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+    <h2 id="modalTitle">Add Object</h2>
+    <div class="modal-sub" id="modalSub">Give it a place in your sky</div>
+
+    <div class="field">
+      <label for="fSubject">Name</label>
+      <input id="fSubject" name="subject" type="text" placeholder="e.g. Jupiter, M31, Halley's Comet" required>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="fType">Type</label>
+        <select id="fType" name="type" required></select>
+      </div>
+      <div class="field">
+        <label for="fDate">Date Observed</label>
+        <input id="fDate" name="date" type="date" required>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Equipment Used</label>
+      <div class="equip-options" id="equipOptions"></div>
+    </div>
+
+    <div class="section-label">Coordinate Readings</div>
+    <div class="coord-rows" id="coordRows"></div>
+    <button type="button" class="btn ghost small" id="addCoordBtn" style="align-self:flex-start;">＋ Add reading</button>
+
+    <div class="section-label">Capture</div>
+    <div class="capture-box">
+      <div class="field">
+        <label for="fCapturedTime">Time photo / video was taken</label>
+        <input id="fCapturedTime" name="capturedTime" type="datetime-local">
+      </div>
+      <div class="photo-upload-row">
+        <label class="file-label" id="fileLabel">Upload Photos / Videos
+          <input type="file" id="fPhoto" accept="image/*,video/*" multiple>
+        </label>
+      </div>
+      <div class="photo-grid" id="photoPreviewWrap"></div>
+    </div>
+
+    <div class="field">
+      <label for="fNotes">Notes</label>
+      <textarea id="fNotes" name="notes" placeholder="What did you see? Detail, brightness, structure, anything worth remembering…" required></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn primary" id="saveBtn">Add to Orbit</button>
+    </div>
+  </form>
+</div>
+
+<div class="detail-overlay" id="detailOverlay">
+  <div class="detail-modal" id="detailModal">
+    <button type="button" class="detail-close" id="detailCloseBtn" aria-label="Close">✕</button>
+    <div class="detail-head">
+      <span class="detail-ring" id="detailRing"></span>
+      <div>
+        <div class="detail-eyebrow" id="detailEyebrow"></div>
+        <h2 class="detail-title" id="detailTitle"></h2>
+      </div>
+    </div>
+    <div class="detail-meta-grid" id="detailMetaGrid"></div>
+    <div id="detailGalleryWrap"></div>
+    <div id="detailNotesWrap">
+      <div class="detail-section-label">Notes</div>
+      <div class="detail-notes" id="detailNotes"></div>
+    </div>
+    <div class="detail-coords-block" id="detailCoordsBlock"></div>
+    <div class="detail-actions">
+      <button type="button" class="btn ghost danger" id="detailDeleteBtn">✕ Delete Object</button>
+      <button type="button" class="btn primary" id="detailEditBtn">✎ Edit</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close preview">✕</button>
+  <div class="lightbox-inner" id="lightboxInner"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- types / orbit rings ---------------- */
+  var TYPES = [
+    { id:'moon',     label:'Moon',            color:'#f4c76b', ring:80,  speed:0.000085,
+      icon:'<path d="M13 4a6 6 0 1 0 0 12A7 7 0 1 1 13 4z"/>' },
+    { id:'planet',   label:'Planet',          color:'#c9975c', ring:150, speed:0.00006,
+      icon:'<circle cx="10" cy="10" r="4.2"/><ellipse cx="10" cy="10" rx="8.2" ry="2.4" transform="rotate(-18 10 10)"/>' },
+    { id:'deep-sky', label:'Deep Sky',        color:'#8b85e8', ring:220, speed:0.00004,
+      icon:'<circle cx="7" cy="8" r="1.4"/><circle cx="13" cy="6.5" r="1"/><circle cx="14" cy="12" r="1.6"/><circle cx="8.5" cy="13.5" r="0.9"/>' },
+    { id:'comet',    label:'Comet & Events',  color:'#e08a9d', ring:280, speed:0.000028, dashed:true,
+      icon:'<line x1="4" y1="16" x2="15" y2="5"/><line x1="7" y1="16" x2="12" y2="11"/><circle cx="16" cy="4" r="1.4" fill="currentColor" stroke="none"/>' },
+    { id:'other',    label:'Star / Other',    color:'#4fd1c5', ring:325, speed:0.00002,
+      icon:'<path d="M10 3v4M10 13v4M3 10h4M13 10h4M5.5 5.5l2.8 2.8M11.7 11.7l2.8 2.8M14.5 5.5l-2.8 2.8M8.3 11.7l-2.8 2.8"/>' }
+  ];
+  function typeById(id){ return TYPES.find(function(t){ return t.id === id; }) || TYPES[1]; }
+
+  var EQUIP = [
+    { id:'naked', label:'Naked Eye' },
+    { id:'binoculars', label:'Binoculars' },
+    { id:'telescope', label:'Telescope' }
+  ];
+
+  /* ---------------- state ---------------- */
+  var notes = [];
+  var nextNumber = 1;
+  var activeType = 'all';
+  var searchTerm = '';
+  var editingId = null;
+  var expandedIds = new Set();
+  var pendingDeleteId = null;
+  var justAddedId = null;
+  var detailViewingId = null;
+
+  var draftCoords = [];
+  var draftPhotos = [];
+  var draftEquip = 'telescope';
+
+  function uid(){ return 'n' + Math.random().toString(36).slice(2, 10); }
+  function ruid(){ return 'r' + Math.random().toString(36).slice(2, 8); }
+  function escapeHTML(str){ var d=document.createElement('div'); d.textContent = str || ''; return d.innerHTML; }
+
+  /* Ensures a note has every expected field, and migrates the old
+     single `photo` field (a plain data URI) into the newer `photos`
+     array of { id, type, dataUrl, name } so old saved/exported data
+     keeps working. */
+  function normalizeNote(n){
+    var base = { type:'other', date:'', equipment:'telescope', coords:[], capturedTime:'', photos:[], notes:'' };
+    var out = Object.assign(base, n);
+    if ((!out.photos || !out.photos.length) && n && n.photo){
+      out.photos = [{ id:ruid(), type:'image', dataUrl:n.photo, name:'photo' }];
+    }
+    if (!Array.isArray(out.photos)) out.photos = [];
+    delete out.photo;
+    return out;
+  }
+
+  function mediaSummary(photos){
+    photos = photos || [];
+    var imgs = photos.filter(function(p){ return p.type !== 'video'; }).length;
+    var vids = photos.filter(function(p){ return p.type === 'video'; }).length;
+    var parts = [];
+    if (imgs) parts.push(imgs + ' photo' + (imgs > 1 ? 's' : ''));
+    if (vids) parts.push(vids + ' video' + (vids > 1 ? 's' : ''));
+    return parts.join(' · ');
+  }
+
+  /* ---------------- local persistence (IndexedDB) ----------------
+     Notes (including embedded photo data) are saved in the browser's
+     IndexedDB so they survive refreshes/restarts on this machine.
+     IndexedDB is used instead of localStorage because photo data
+     URIs can easily exceed localStorage's ~5MB quota. */
+  var DB_NAME = 'atlas-noctis-db';
+  var DB_VERSION = 1;
+  var STORE_NAME = 'state';
+  var STATE_KEY = 'log';
+  var dbPromise = null;
+  var saveWarned = false;
+
+  function openDB(){
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function(resolve, reject){
+      if (!window.indexedDB){ reject(new Error('IndexedDB not supported in this browser')); return; }
+      var req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = function(){
+        var db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+      };
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+    return dbPromise;
+  }
+
+  function persist(){
+    var payload = { nextNumber: nextNumber, notes: notes, savedAt: Date.now() };
+    openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(payload, STATE_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = function(){ reject(tx.error); };
+        tx.onabort = function(){ reject(tx.error); };
+      });
+    }).catch(function(err){
+      console.warn('Atlas Noctis: could not save locally', err);
+      if (!saveWarned){
+        saveWarned = true;
+        alert('Your log could not be saved to this browser\'s local storage (it may be full or unsupported). Your changes are only in memory right now — use Export All to back them up.');
+      }
+    });
+  }
+
+  function loadFromStorage(callback){
+    openDB().then(function(db){
+      var tx = db.transaction(STORE_NAME, 'readonly');
+      var req = tx.objectStore(STORE_NAME).get(STATE_KEY);
+      req.onsuccess = function(){ callback(req.result || null); };
+      req.onerror = function(){ callback(null); };
+    }).catch(function(){ callback(null); });
+  }
+
+  function seed(){
+    var today = new Date();
+    function daysAgo(n){ var d=new Date(today); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); }
+    notes.push({
+      id:uid(), number:nextNumber++, subject:'Jupiter', type:'planet', date:daysAgo(2),
+      equipment:'telescope',
+      coords:[{id:ruid(), ra:'9h 52m', dec:'+16° 12′', time:'22:10'}],
+      capturedTime:'', photos:[],
+      notes:'Great Red Spot clearly visible on the limb, nice contrast in the 8mm. All four Galilean moons lined up almost symmetrically.'
+    });
+    notes.push({
+      id:uid(), number:nextNumber++, subject:'M42 — Orion Nebula', type:'deep-sky', date:daysAgo(6),
+      equipment:'telescope',
+      coords:[{id:ruid(), ra:'5h 35m', dec:'-5° 23′', time:'23:40'}],
+      capturedTime:'', photos:[],
+      notes:'Wings of nebulosity extend further than expected. Trapezium resolved cleanly at 150x, four stars distinct.'
+    });
+    notes.push({
+      id:uid(), number:nextNumber++, subject:'Perseids — peak night', type:'comet', date:daysAgo(10),
+      equipment:'naked',
+      coords:[],
+      capturedTime:'', photos:[],
+      notes:'Roughly 42 meteors in ninety minutes lying flat near the zenith. Two bright fireballs left short persistent trains.'
+    });
+    render();
+  }
+
+  /* ---------------- solar system stage ---------------- */
+  var cx = 350, cy = 350;
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var startTime = performance.now();
+
+  function buildStage(){
+    var svg = document.getElementById('solarStage');
+    var html = '';
+
+    html += '<defs>'+
+      '<radialGradient id="earthOceanGrad" cx="35%" cy="32%" r="75%">'+
+        '<stop offset="0%" stop-color="#7fe3d6"/>'+
+        '<stop offset="45%" stop-color="#3fa8c9"/>'+
+        '<stop offset="100%" stop-color="#152a63"/>'+
+      '</radialGradient>'+
+      '<linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0">'+
+        '<stop offset="0%" stop-color="var(--teal)" stop-opacity="0"/>'+
+        '<stop offset="100%" stop-color="var(--teal)" stop-opacity="0.9"/>'+
+      '</linearGradient>'+
+    '</defs>';
+
+    TYPES.forEach(function(t){
+      html += '<circle class="orbit-ring'+(t.dashed?' dashed':'')+'" cx="'+cx+'" cy="'+cy+'" r="'+t.ring+'"/>';
+      // a short bright arc that will be rotated continuously via JS,
+      // sweeping each ring like a live line-of-sight radar sweep
+      html += '<path class="orbit-sweep" data-ring="'+t.ring+'" data-sweep-speed="'+(t.speed*0.4)+'" d=""/>';
+    });
+
+    html += '<circle class="sun-glow" cx="'+cx+'" cy="'+cy+'" r="46"/>';
+    html += '<circle class="sun-glow" cx="'+cx+'" cy="'+cy+'" r="34"/>';
+    html += '<circle class="sun-core" cx="'+cx+'" cy="'+cy+'" r="22"/>';
+
+    // rotating continents + cloud flecks, clipped to the Earth disc
+    html += '<clipPath id="earthClip"><circle cx="'+cx+'" cy="'+cy+'" r="21"/></clipPath>'+
+      '<g id="earthSpin" clip-path="url(#earthClip)">'+
+        '<ellipse class="earth-land" cx="'+(cx-8)+'" cy="'+(cy-4)+'" rx="7" ry="5"/>'+
+        '<ellipse class="earth-land" cx="'+(cx+6)+'" cy="'+(cy+7)+'" rx="9" ry="4"/>'+
+        '<ellipse class="earth-land" cx="'+(cx+9)+'" cy="'+(cy-9)+'" rx="4" ry="3"/>'+
+        '<ellipse class="earth-cloud" cx="'+(cx-3)+'" cy="'+(cy+2)+'" rx="10" ry="3"/>'+
+        '<ellipse class="earth-cloud" cx="'+(cx+4)+'" cy="'+(cy-6)+'" rx="6" ry="2.2"/>'+
+      '</g>';
+
+    // thin atmosphere ring, pulsing gently around the planet
+    html += '<circle class="earth-ring" cx="'+cx+'" cy="'+cy+'" r="27"/>';
+
+    html += '<g id="orbitBodies"></g>';
+    svg.innerHTML = html;
+  }
+
+  /* Sweeps a short bright arc around each orbit ring, independent of
+     any logged object — a continuous "scanning from home" motion that
+     makes the whole map feel alive even with few entries logged. */
+  function updateOrbitSweeps(elapsed){
+    document.querySelectorAll('.orbit-sweep').forEach(function(p){
+      var ring = parseFloat(p.getAttribute('data-ring'));
+      var speed = reducedMotion ? 0 : parseFloat(p.getAttribute('data-sweep-speed'));
+      var angle = elapsed * speed;
+      var arc = 0.5; // radians of arc length
+      var x1 = cx + ring * Math.cos(angle);
+      var y1 = cy + ring * Math.sin(angle);
+      var x2 = cx + ring * Math.cos(angle + arc);
+      var y2 = cy + ring * Math.sin(angle + arc);
+      p.setAttribute('d', 'M '+x1.toFixed(2)+' '+y1.toFixed(2)+' A '+ring+' '+ring+' 0 0 1 '+x2.toFixed(2)+' '+y2.toFixed(2));
+    });
+  }
+
+  function renderOrbitBodies(){
+    var group = document.getElementById('orbitBodies');
+    var term = searchTerm.trim().toLowerCase();
+    var byType = {};
+    TYPES.forEach(function(t){ byType[t.id] = []; });
+    notes.forEach(function(n){ if (byType[n.type]) byType[n.type].push(n); });
+
+    var html = '';
+    TYPES.forEach(function(t){
+      var list = byType[t.id];
+      list.forEach(function(n, i){
+        var baseAngle = (list.length ? (i / list.length) * Math.PI * 2 : 0);
+        var matches = (activeType === 'all' || activeType === t.id) &&
+                      (!term || (n.subject+' '+n.notes).toLowerCase().indexOf(term) !== -1);
+        html += '<g class="orbit-body'+(matches?'':' dimmed')+(n.id===justAddedId?' is-new':'')+'" data-id="'+n.id+'" data-ring="'+t.ring+'" data-base="'+baseAngle+'" data-speed="'+t.speed+'" style="--cat:'+t.color+'" tabindex="0" role="button" aria-label="'+escapeHTML(n.subject)+' — view details">'+
+          '<title>'+escapeHTML(n.subject)+' — click for details</title>'+
+          '<circle class="body-bg" r="12"/>'+
+          '<g class="icon" transform="translate(-9,-9) scale(0.9)">'+t.icon+'</g>'+
+          '<text y="24">'+escapeHTML(n.subject.length>14 ? n.subject.slice(0,13)+'…' : n.subject)+'</text>'+
+        '</g>';
+      });
+    });
+    group.innerHTML = html;
+
+    group.querySelectorAll('.orbit-body').forEach(function(g){
+      g.addEventListener('click', function(){ openDetail(g.getAttribute('data-id')); });
+      g.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openDetail(g.getAttribute('data-id')); } });
+
+      var freeze = function(){
+        var ring = parseFloat(g.getAttribute('data-ring'));
+        var base = parseFloat(g.getAttribute('data-base'));
+        var speed = reducedMotion ? 0 : parseFloat(g.getAttribute('data-speed'));
+        var elapsed = performance.now() - startTime;
+        g.setAttribute('data-frozen-angle', base + elapsed * speed);
+        g.classList.add('paused');
+      };
+      var unfreeze = function(){
+        if (!g.classList.contains('paused')) return;
+        var speed = reducedMotion ? 0 : parseFloat(g.getAttribute('data-speed'));
+        var elapsed = performance.now() - startTime;
+        var frozenAngle = parseFloat(g.getAttribute('data-frozen-angle'));
+        g.setAttribute('data-base', frozenAngle - elapsed * speed);
+        g.classList.remove('paused');
+      };
+      g.addEventListener('mouseenter', freeze);
+      g.addEventListener('mouseleave', unfreeze);
+      g.addEventListener('focus', freeze);
+      g.addEventListener('blur', unfreeze);
+    });
+  }
+
+  function animateOrbits(now){
+    var elapsed = now - startTime;
+    updateOrbitSweeps(elapsed);
+    document.querySelectorAll('.orbit-body').forEach(function(g){
+      var ring = parseFloat(g.getAttribute('data-ring'));
+      var speed = reducedMotion ? 0 : parseFloat(g.getAttribute('data-speed'));
+      var angle;
+      if (g.classList.contains('paused')){
+        angle = parseFloat(g.getAttribute('data-frozen-angle'));
+      } else {
+        var base = parseFloat(g.getAttribute('data-base'));
+        angle = base + elapsed * speed;
+      }
+      var x = cx + ring * Math.cos(angle);
+      var y = cy + ring * Math.sin(angle);
+      g.setAttribute('transform', 'translate('+x.toFixed(2)+','+y.toFixed(2)+')');
+    });
+    requestAnimationFrame(animateOrbits);
+  }
+
+  function buildLegend(){
+    var legend = document.getElementById('legend');
+    var html = '<div class="legend-chip'+(activeType==='all'?' active':'')+'" data-type="all" style="--c:'+'var(--brass)'+'"><span class="swatch"></span>All</div>';
+    TYPES.forEach(function(t){
+      html += '<div class="legend-chip'+(activeType===t.id?' active':'')+'" data-type="'+t.id+'" style="--c:'+t.color+'"><span class="swatch"></span>'+t.label+'</div>';
+    });
+    legend.innerHTML = html;
+    legend.querySelectorAll('.legend-chip').forEach(function(chip){
+      chip.addEventListener('click', function(){
+        activeType = chip.getAttribute('data-type');
+        render();
+      });
+    });
+  }
+
+  /* ---------------- entry cards ---------------- */
+  function formatDate(iso){
+    if(!iso) return '';
+    var d = new Date(iso + 'T00:00:00');
+    if (isNaN(d)) return iso;
+    return d.toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' });
+  }
+  function formatDateTime(v){
+    if(!v) return '';
+    var d = new Date(v);
+    if (isNaN(d)) return v;
+    return d.toLocaleString(undefined, { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  }
+  function equipLabel(id){ var e = EQUIP.find(function(x){return x.id===id;}); return e ? e.label : id; }
+
+  function renderCards(){
+    var grid = document.getElementById('logGrid');
+    var term = searchTerm.trim().toLowerCase();
+    var visible = notes.filter(function(n){
+      if (activeType !== 'all' && n.type !== activeType) return false;
+      if (!term) return true;
+      return (n.subject+' '+n.notes).toLowerCase().indexOf(term) !== -1;
+    });
+
+    if (visible.length === 0){
+      grid.innerHTML =
+        '<div class="empty-state">'+
+          '<span class="glyph">✧</span>'+
+          '<p>'+(notes.length===0 ? 'No objects logged yet.' : 'Nothing matches under this sky.') +'</p>'+
+          '<span>'+(notes.length===0 ? 'Add your first object to begin building your solar system.' : 'Try another type or search term.')+'</span>'+
+        '</div>';
+      return;
+    }
+
+    grid.innerHTML = visible.slice().sort(function(a,b){return b.number-a.number;}).map(function(n, idx){
+      var t = typeById(n.type);
+      var expanded = expandedIds.has(n.id);
+      var deleting = pendingDeleteId === n.id;
+      var badges = '<span class="badge equip">'+equipLabel(n.equipment)+'</span>';
+      if (n.capturedTime) badges += '<span class="badge">Captured '+formatDateTime(n.capturedTime)+'</span>';
+      var photos = n.photos || [];
+      if (photos.length) badges += '<span class="badge">'+mediaSummary(photos)+'</span>';
+
+      var coordItems = n.coords.map(function(c){
+        return '<li><b>'+escapeHTML(c.time||'—')+'</b><span>'+escapeHTML(c.ra||'—')+' / '+escapeHTML(c.dec||'—')+'</span></li>';
+      }).join('');
+
+      var cover = photos[0];
+      var coverHTML = '<div class="entry-photo-empty"></div>';
+      if (cover){
+        coverHTML = cover.type === 'video'
+          ? '<video class="entry-photo" src="'+cover.dataUrl+'" muted preload="metadata"></video>'
+          : '<img class="entry-photo" src="'+cover.dataUrl+'" alt="Photo of '+escapeHTML(n.subject)+'">';
+      }
+
+      return (
+        '<article class="entry-card'+(expanded?' expanded':'')+'" style="--cat:'+t.color+'; animation-delay:'+(idx*35)+'ms" data-id="'+n.id+'">'+
+          coverHTML+
+          '<div class="entry-inner">'+
+            '<div class="entry-top">'+
+              '<span class="entry-no">N°'+String(n.number).padStart(3,'0')+'</span>'+
+              '<span class="entry-cat-dot"><span class="dot"></span>'+t.label+'</span>'+
+            '</div>'+
+            '<h3 class="entry-title">'+escapeHTML(n.subject)+'</h3>'+
+            '<div class="entry-top" style="margin-top:-4px;"><span>'+formatDate(n.date)+'</span></div>'+
+            '<div class="entry-meta">'+badges+'</div>'+
+            '<div class="entry-body">'+escapeHTML(n.notes)+'</div>'+
+            (coordItems ? '<ul class="coord-list">'+coordItems+'</ul>' : '')+
+            '<div class="entry-footer">'+
+              '<span class="expand-hint">'+(expanded?'Click to collapse':'Click to read')+'</span>'+
+              '<div class="entry-actions">'+
+                '<button type="button" class="icon-btn edit-btn" title="Edit" aria-label="Edit entry">✎</button>'+
+                '<button type="button" class="icon-btn danger'+(deleting?' confirming':'')+' delete-btn" title="'+(deleting?'Confirm delete':'Delete')+'" aria-label="Delete entry">'+(deleting?'✓':'✕')+'</button>'+
+              '</div>'+
+            '</div>'+
+          '</div>'+
+        '</article>'
+      );
+    }).join('');
+
+    grid.querySelectorAll('.entry-card').forEach(function(card){
+      var id = card.getAttribute('data-id');
+      card.querySelector('.entry-inner').addEventListener('click', function(e){
+        if (e.target.closest('.edit-btn') || e.target.closest('.delete-btn')) return;
+        if (expandedIds.has(id)) expandedIds.delete(id); else expandedIds.add(id);
+        renderCards();
+      });
+      card.querySelector('.edit-btn').addEventListener('click', function(e){ e.stopPropagation(); openEdit(id); });
+      card.querySelector('.delete-btn').addEventListener('click', function(e){
+        e.stopPropagation();
+        if (pendingDeleteId === id){
+          notes = notes.filter(function(n){ return n.id !== id; });
+          pendingDeleteId = null;
+          persist();
+          render();
+        } else {
+          pendingDeleteId = id;
+          renderCards();
+        }
+      });
+    });
+  }
+
+  document.addEventListener('click', function(e){
+    if (pendingDeleteId && !e.target.closest('.delete-btn')){
+      pendingDeleteId = null;
+      renderCards();
+    }
+  });
+
+  function render(){
+    renderOrbitBodies();
+    renderCards();
+    buildLegend();
+  }
+
+  /* ---------------- modal ---------------- */
+  var overlay = document.getElementById('modalOverlay');
+  var form = document.getElementById('entryForm');
+  var typeSelect = document.getElementById('fType');
+  typeSelect.innerHTML = TYPES.map(function(t){ return '<option value="'+t.id+'">'+t.label+'</option>'; }).join('');
+
+  function renderEquipOptions(){
+    var wrap = document.getElementById('equipOptions');
+    wrap.innerHTML = EQUIP.map(function(e){
+      return '<div class="equip-option'+(draftEquip===e.id?' selected':'')+'" data-equip="'+e.id+'" tabindex="0" role="button">'+e.label+'</div>';
+    }).join('');
+    wrap.querySelectorAll('.equip-option').forEach(function(opt){
+      opt.addEventListener('click', function(){ draftEquip = opt.getAttribute('data-equip'); renderEquipOptions(); });
+      opt.addEventListener('keydown', function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); draftEquip = opt.getAttribute('data-equip'); renderEquipOptions(); } });
+    });
+  }
+
+  function renderCoordRows(){
+    var wrap = document.getElementById('coordRows');
+    if (draftCoords.length === 0){
+      wrap.innerHTML = '<div style="font-family:var(--mono); font-size:0.72rem; color:var(--muted);">No readings yet — add one to track position over time.</div>';
+      return;
+    }
+    wrap.innerHTML = draftCoords.map(function(c){
+      return (
+        '<div class="coord-row" data-rid="'+c.id+'">'+
+          '<input type="text" class="c-ra" placeholder="RA e.g. 5h 35m" value="'+escapeHTML(c.ra)+'">'+
+          '<input type="text" class="c-dec" placeholder="Dec e.g. -5° 23′" value="'+escapeHTML(c.dec)+'">'+
+          '<input type="time" class="c-time" value="'+escapeHTML(c.time)+'">'+
+          '<button type="button" class="remove-row" aria-label="Remove reading">✕</button>'+
+        '</div>'
+      );
+    }).join('');
+    wrap.querySelectorAll('.coord-row').forEach(function(row){
+      var rid = row.getAttribute('data-rid');
+      row.querySelector('.c-ra').addEventListener('input', function(e){ setCoordField(rid,'ra',e.target.value); });
+      row.querySelector('.c-dec').addEventListener('input', function(e){ setCoordField(rid,'dec',e.target.value); });
+      row.querySelector('.c-time').addEventListener('input', function(e){ setCoordField(rid,'time',e.target.value); });
+      row.querySelector('.remove-row').addEventListener('click', function(){
+        draftCoords = draftCoords.filter(function(c){ return c.id !== rid; });
+        renderCoordRows();
+      });
+    });
+  }
+  function setCoordField(rid, field, value){
+    var row = draftCoords.find(function(c){ return c.id === rid; });
+    if (row) row[field] = value;
+  }
+  document.getElementById('addCoordBtn').addEventListener('click', function(){
+    draftCoords.push({ id:ruid(), ra:'', dec:'', time:'' });
+    renderCoordRows();
+  });
+
+  function renderPhotoPreview(){
+    var wrap = document.getElementById('photoPreviewWrap');
+    if (!draftPhotos.length){ wrap.innerHTML=''; return; }
+    wrap.innerHTML = draftPhotos.map(function(p){
+      var media = p.type === 'video'
+        ? '<video class="photo-preview" src="'+p.dataUrl+'" muted preload="metadata"></video><span class="media-badge">▶</span>'
+        : '<img class="photo-preview" src="'+p.dataUrl+'" alt="Preview">';
+      return (
+        '<span class="photo-preview-wrap" data-pid="'+p.id+'">'+
+          media+
+          '<button type="button" class="photo-remove" aria-label="Remove">✕</button>'+
+        '</span>'
+      );
+    }).join('');
+    wrap.querySelectorAll('.photo-preview-wrap').forEach(function(el){
+      var pid = el.getAttribute('data-pid');
+      el.querySelector('.photo-remove').addEventListener('click', function(){
+        draftPhotos = draftPhotos.filter(function(p){ return p.id !== pid; });
+        renderPhotoPreview();
+      });
+    });
+  }
+  document.getElementById('fPhoto').addEventListener('change', function(e){
+    var files = Array.prototype.slice.call(e.target.files || []);
+    if (!files.length) return;
+    files.forEach(function(file){
+      var isVideo = file.type.indexOf('video') === 0;
+      var reader = new FileReader();
+      reader.onload = function(ev){
+        draftPhotos.push({ id:ruid(), type:isVideo ? 'video' : 'image', dataUrl:ev.target.result, name:file.name });
+        renderPhotoPreview();
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  });
+
+  function openNew(){
+    editingId = null;
+    document.getElementById('modalTitle').textContent = 'Add Object';
+    document.getElementById('modalSub').textContent = 'Give it a place in your sky';
+    document.getElementById('saveBtn').textContent = 'Add to Orbit';
+    form.reset();
+    document.getElementById('fDate').value = new Date().toISOString().slice(0,10);
+    document.getElementById('fType').value = 'planet';
+    draftEquip = 'telescope';
+    draftCoords = [];
+    draftPhotos = [];
+    renderEquipOptions();
+    renderCoordRows();
+    renderPhotoPreview();
+    overlay.classList.add('open');
+    document.getElementById('fSubject').focus();
+  }
+
+  function openEdit(id){
+    var n = notes.find(function(x){ return x.id === id; });
+    if (!n) return;
+    editingId = id;
+    document.getElementById('modalTitle').textContent = 'Edit Object';
+    document.getElementById('modalSub').textContent = 'N°'+String(n.number).padStart(3,'0');
+    document.getElementById('saveBtn').textContent = 'Save Changes';
+    document.getElementById('fSubject').value = n.subject;
+    document.getElementById('fType').value = n.type;
+    document.getElementById('fDate').value = n.date;
+    document.getElementById('fCapturedTime').value = n.capturedTime || '';
+    document.getElementById('fNotes').value = n.notes;
+    draftEquip = n.equipment;
+    draftCoords = n.coords.map(function(c){ return { id:ruid(), ra:c.ra, dec:c.dec, time:c.time }; });
+    draftPhotos = (n.photos || []).map(function(p){ return Object.assign({}, p); });
+    renderEquipOptions();
+    renderCoordRows();
+    renderPhotoPreview();
+    overlay.classList.add('open');
+    document.getElementById('fSubject').focus();
+  }
+
+  function closeModal(){ overlay.classList.remove('open'); editingId = null; }
+
+  document.getElementById('newEntryBtn').addEventListener('click', openNew);
+  document.getElementById('cancelBtn').addEventListener('click', closeModal);
+  overlay.addEventListener('click', function(e){ if (e.target === overlay) closeModal(); });
+
+  /* ---------------- detail view ---------------- */
+  var detailOverlay = document.getElementById('detailOverlay');
+  var lightbox = document.getElementById('lightbox');
+
+  function openDetail(id){
+    var n = notes.find(function(x){ return x.id === id; });
+    if (!n) return;
+    detailViewingId = id;
+    var t = typeById(n.type);
+    var photos = n.photos || [];
+
+    document.getElementById('detailRing').style.setProperty('--cat', t.color);
+    document.getElementById('detailEyebrow').textContent = t.label.toUpperCase()+' · N°'+String(n.number).padStart(3,'0');
+    document.getElementById('detailTitle').textContent = n.subject;
+
+    var metaItems = [
+      { label:'Date Observed', value: formatDate(n.date) || '—' },
+      { label:'Time Captured', value: n.capturedTime ? formatDateTime(n.capturedTime) : '—' },
+      { label:'Equipment', value: equipLabel(n.equipment) },
+      { label:'Media Attached', value: photos.length ? mediaSummary(photos) : 'None' }
+    ];
+    document.getElementById('detailMetaGrid').innerHTML = metaItems.map(function(m){
+      return '<div class="detail-meta-item"><div class="label">'+escapeHTML(m.label)+'</div><div class="value">'+escapeHTML(m.value)+'</div></div>';
+    }).join('');
+
+    var galleryWrap = document.getElementById('detailGalleryWrap');
+    if (!photos.length){
+      galleryWrap.innerHTML = '';
+    } else {
+      galleryWrap.innerHTML =
+        '<div class="detail-section-label" style="margin-bottom:8px;">Captures</div>'+
+        '<div class="detail-gallery" id="detailGallery">'+
+          photos.map(function(p, idx){
+            return p.type === 'video'
+              ? '<div class="gallery-item" data-idx="'+idx+'"><video src="'+p.dataUrl+'" muted preload="metadata"></video><span class="play-badge">▶</span></div>'
+              : '<div class="gallery-item" data-idx="'+idx+'"><img src="'+p.dataUrl+'" alt="'+escapeHTML(n.subject)+' capture"></div>';
+          }).join('')+
+        '</div>';
+      galleryWrap.querySelectorAll('.gallery-item').forEach(function(el){
+        el.addEventListener('click', function(){
+          var idx = parseInt(el.getAttribute('data-idx'), 10);
+          openLightbox(photos[idx]);
+        });
+      });
+    }
+
+    document.getElementById('detailNotes').textContent = n.notes;
+
+    var coordItems = (n.coords||[]).map(function(c){
+      return '<li><b>'+escapeHTML(c.time||'—')+'</b><span>'+escapeHTML(c.ra||'—')+' / '+escapeHTML(c.dec||'—')+'</span></li>';
+    }).join('');
+    document.getElementById('detailCoordsBlock').innerHTML = coordItems
+      ? '<div class="detail-section-label">Coordinate Readings</div><ul class="coord-list">'+coordItems+'</ul>'
+      : '';
+
+    var delBtn = document.getElementById('detailDeleteBtn');
+    delBtn.textContent = '✕ Delete Object';
+    delBtn.classList.remove('confirming');
+
+    detailOverlay.classList.add('open');
+  }
+
+  function closeDetail(){
+    detailOverlay.classList.remove('open');
+    detailViewingId = null;
+    document.getElementById('detailDeleteBtn').classList.remove('confirming');
+    document.getElementById('detailDeleteBtn').textContent = '✕ Delete Object';
+  }
+
+  function openLightbox(p){
+    var inner = document.getElementById('lightboxInner');
+    inner.innerHTML = p.type === 'video'
+      ? '<video src="'+p.dataUrl+'" controls autoplay></video>'
+      : '<img src="'+p.dataUrl+'" alt="Full size capture">';
+    lightbox.classList.add('open');
+  }
+  function closeLightbox(){
+    lightbox.classList.remove('open');
+    document.getElementById('lightboxInner').innerHTML = '';
+  }
+
+  document.getElementById('detailCloseBtn').addEventListener('click', closeDetail);
+  detailOverlay.addEventListener('click', function(e){ if (e.target === detailOverlay) closeDetail(); });
+  document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', function(e){ if (e.target === lightbox) closeLightbox(); });
+
+  document.getElementById('detailEditBtn').addEventListener('click', function(){
+    var id = detailViewingId;
+    closeDetail();
+    openEdit(id);
+  });
+
+  document.getElementById('detailDeleteBtn').addEventListener('click', function(){
+    var btn = document.getElementById('detailDeleteBtn');
+    if (btn.classList.contains('confirming')){
+      notes = notes.filter(function(n){ return n.id !== detailViewingId; });
+      persist();
+      closeDetail();
+      render();
+    } else {
+      btn.classList.add('confirming');
+      btn.textContent = '✓ Confirm Delete';
+    }
+  });
+
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (lightbox.classList.contains('open')) closeLightbox();
+    else if (detailOverlay.classList.contains('open')) closeDetail();
+    else if (overlay.classList.contains('open')) closeModal();
+  });
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var subject = document.getElementById('fSubject').value.trim();
+    var notesText = document.getElementById('fNotes').value.trim();
+    if (!subject || !notesText) return;
+
+    var data = {
+      subject: subject,
+      type: document.getElementById('fType').value,
+      date: document.getElementById('fDate').value,
+      equipment: draftEquip,
+      coords: draftCoords.filter(function(c){ return c.ra || c.dec || c.time; }).map(function(c){ return {id:c.id, ra:c.ra, dec:c.dec, time:c.time}; }),
+      capturedTime: document.getElementById('fCapturedTime').value,
+      photos: draftPhotos.slice(),
+      notes: notesText
+    };
+
+    if (editingId){
+      var n = notes.find(function(x){ return x.id === editingId; });
+      if (n){ Object.assign(n, data); }
+    } else {
+      var newId = uid();
+      notes.push(Object.assign({ id:newId, number:nextNumber++ }, data));
+      justAddedId = newId;
+      setTimeout(function(){ justAddedId = null; }, 700);
+    }
+    persist();
+    closeModal();
+    render();
+  });
+
+  /* ---------------- search ---------------- */
+  document.getElementById('searchInput').addEventListener('input', function(e){
+    searchTerm = e.target.value;
+    render();
+  });
+
+  /* ---------------- export / import ----------------
+     Export bundles every note (including embedded photo data URIs)
+     into a single downloadable .json file — a full local backup.
+     Import can merge that file back in, or replace the current log. */
+  document.getElementById('exportBtn').addEventListener('click', function(){
+    if (!notes.length){ alert('Nothing to export yet — add an object first.'); return; }
+    var payload = {
+      app: 'Atlas Noctis',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      nextNumber: nextNumber,
+      notes: notes
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var stamp = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = 'atlas-noctis-export-'+stamp+'.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  });
+
+  document.getElementById('importBtn').addEventListener('click', function(){
+    document.getElementById('importFile').click();
+  });
+
+  document.getElementById('importFile').addEventListener('change', function(e){
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev){
+      var data, incoming;
+      try{
+        data = JSON.parse(ev.target.result);
+        incoming = Array.isArray(data) ? data : data.notes;
+        if (!Array.isArray(incoming)) throw new Error('No notes array found');
+      } catch(err){
+        alert('That file doesn\'t look like an Atlas Noctis export — could not read it.');
+        e.target.value = '';
+        return;
+      }
+
+      var merge = confirm(
+        'Import '+incoming.length+' object(s) from this file?\n\n' +
+        'OK — add them to your current log\n' +
+        'Cancel — replace your current log with the imported one'
+      );
+
+      if (merge){
+        incoming.forEach(function(n){
+          notes.push(Object.assign(normalizeNote(n), { id:uid(), number:nextNumber++ }));
+        });
+      } else {
+        notes = incoming.map(function(n){ return Object.assign(normalizeNote(n), { id:uid() }); });
+        nextNumber = (data && data.nextNumber) ||
+          (notes.reduce(function(m,n){ return Math.max(m, n.number||0); }, 0) + 1);
+      }
+
+      persist();
+      render();
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  /* ---------------- starfield ---------------- */
+  (function(){
+    var canvas = document.getElementById('stars');
+    var ctx = canvas.getContext('2d');
+    var stars = [];
+    var mouseX = 0, mouseY = 0;
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function resize(){
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      var count = Math.floor((canvas.width * canvas.height) / 9000);
+      stars = [];
+      for (var i=0;i<count;i++){
+        stars.push({
+          x: Math.random()*canvas.width, y: Math.random()*canvas.height,
+          r: Math.random()*1.3 + 0.3, baseAlpha: Math.random()*0.5 + 0.25,
+          speed: Math.random()*0.02 + 0.006, phase: Math.random()*Math.PI*2,
+          depth: Math.random()*0.6 + 0.2
+        });
+      }
+    }
+    window.addEventListener('resize', resize);
+    window.addEventListener('mousemove', function(e){
+      mouseX = (e.clientX / window.innerWidth - 0.5);
+      mouseY = (e.clientY / window.innerHeight - 0.5);
+    });
+
+    function draw(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for (var i=0;i<stars.length;i++){
+        var s = stars[i];
+        if (!reduced) s.phase += s.speed;
+        var alpha = s.baseAlpha * (0.55 + 0.45*Math.sin(s.phase));
+        var ox = mouseX * 14 * s.depth, oy = mouseY * 14 * s.depth;
+        ctx.beginPath();
+        ctx.arc(s.x + ox, s.y + oy, s.r, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(236,230,214,'+alpha.toFixed(3)+')';
+        ctx.fill();
+      }
+      requestAnimationFrame(draw);
+    }
+    resize(); draw();
+  })();
+
+  /* ---------------- init ---------------- */
+  buildStage();
+  loadFromStorage(function(saved){
+    if (saved && Array.isArray(saved.notes) && saved.notes.length){
+      notes = saved.notes.map(function(n){ return normalizeNote(n); });
+      nextNumber = saved.nextNumber || (notes.reduce(function(m,n){ return Math.max(m, n.number||0); }, 0) + 1);
+      render();
+    } else {
+      seed();
+      persist();
+    }
+  });
+  requestAnimationFrame(animateOrbits);
+})();
+
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(err){
+      console.warn('Service worker registration failed:', err);
+    });
+  });
+}
+</script>
+</body>
+</html>
